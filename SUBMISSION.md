@@ -6,7 +6,6 @@
 - Repository: https://github.com/Sagor0078/invoice-agents
 
 ## 1. Understanding the request
-read @SUBMISSION.md file and build the api
 The client's literal ask was: "read invoices with AI and enter them into our accounting
 system automatically." Taken at face value that's an OCR-to-API-call problem.
 
