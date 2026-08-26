@@ -69,6 +69,10 @@ supplier match against `GET /partners`, and `would_auto_register` with the speci
 `review_reasons` if not). This endpoint only extracts and verifies — it does not call
 `POST /invoices`, so nothing gets registered. Interactive docs at `http://localhost:8090/docs`.
 
+`POST /extract` against `invoice_01.pdf` from the Swagger UI at `/docs`:
+
+![Swagger UI showing a POST /extract request against invoice_01.pdf and its 200 response: extracted invoice_number YM-2026-0107, issue_date 2026-01-07, due_date 2026-02-28, supplier_name_printed 株式会社山田製作所, supplier_registration_no T1010001000101, and line items with description, quantity, unit, unit_price, amount, tax_rate_percent, and tax_code.](docs/ouput.png)
+
 ## Review screen (human-in-the-loop)
 
 Open `http://localhost:8090/review` (same `uvicorn api:app` process as above) to see
