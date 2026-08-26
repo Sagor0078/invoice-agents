@@ -69,6 +69,22 @@ supplier match against `GET /partners`, and `would_auto_register` with the speci
 `review_reasons` if not). This endpoint only extracts and verifies — it does not call
 `POST /invoices`, so nothing gets registered. Interactive docs at `http://localhost:8090/docs`.
 
+## Review screen (human-in-the-loop)
+
+Open `http://localhost:8090/review` (same `uvicorn api:app` process as above) to see
+every invoice `./run.sh` flagged as `needs_review` or `failed` — source image next to
+the extracted fields, editable, with **Register** and **Reject** actions:
+
+- **Register** — lets you correct the supplier, dates, or totals (line items are shown
+  read-only), then calls the real `POST /invoices` with your corrected values. Success
+  removes it from the queue; a rejection from the accounting API shows its exact error
+  and leaves it in the queue to fix again.
+- **Reject** — marks it as reviewed-and-declined without registering anything.
+
+This is the accept/edit/reject loop described in `SUBMISSION.md` §3/§8 — it reads and
+writes `output/summary.json` (the same file `./run.sh` produces) and the `.cache/`
+extractions, so it reflects whatever the last batch run actually flagged.
+
 ## Project layout
 
 ```

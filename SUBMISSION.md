@@ -60,12 +60,12 @@ as a text PDF and once as a scan) and a supplier not yet in the partner master
 9. Wrote README.md and this document.
 10. Built `api.py` — a FastAPI `POST /extract` endpoint that runs extraction + verification on one uploaded invoice and returns the result (would-auto-register, and why not if not), without registering anything. It reuses the same `pipeline/` modules `main.py` does, so it's a second entry point, not a second implementation.
 11. Wrote a production-scale system design (architecture, failure handling, and cost reasoning for ~1,000 invoices/month), published separately from this document.
+12. Upgraded item 8's static review report into a real accept/edit/reject screen: `GET /review` (added to `api.py`) shows every flagged invoice with its source image and editable header fields (supplier, dates, totals — line items stay read-only), and **Register**/**Reject** actually call `POST /invoices` or mark it declined. Verified against the two real flagged invoices from this run: corrected `invoice_09.pdf`'s totals and registered it (`ACC-0010`), rejected `invoice_10.jpg`. This is the actual required-scope optional item ("a screen for a human to review and correct the extracted data") — item 8 above was a partial version of it, not a separate thing.
 
-**A scoping note on items 10-11:** neither is part of the assignment's required scope or its suggested optional list in §5 of TAKE_HOME.md. I built them after the required scope and the two chosen optional items (item 8) were already solid end to end, at a specific follow-up request. I'm flagging this explicitly rather than folding it in quietly — the brief is clear that it rewards explaining what was cut over maximizing what was built, and items 10-11 are exactly the extra time the "hours actually spent" field above should honestly reflect.
+**A scoping note on items 10-11 (item 12 is a completion of required-optional scope, not an addition to it):** neither is part of the assignment's required scope or its suggested optional list in §5 of TAKE_HOME.md. I built them after the required scope and the two chosen optional items (item 8) were already solid end to end, at a specific follow-up request. I'm flagging this explicitly rather than folding it in quietly — the brief is clear that it rewards explaining what was cut over maximizing what was built, and items 10-11 are exactly the extra time the "hours actually spent" field above should honestly reflect.
 
 **What you left out, and why**
 
-- **An interactive accept/edit/reject review UI.** I built a *read-only* static HTML report instead of a working edit-and-resubmit screen. This is the single biggest thing I'd add next (see §8) — it's the most defensible line between "automated" and "reviewed," and I only had time to demonstrate the review *surface*, not the review *workflow*.
 - **A reconciliation job** (periodically diffing `GET /invoices` against source documents to catch anything that slipped through wrong). Designed for in §7, not built — it's a scheduled job, not something that makes sense to demo against a 12-invoice batch.
 - **Comparing multiple OCR/LLM providers.** Went with the one confirmed choice (Gemini) rather than spending budget benchmarking alternatives, given only 12 documents to run against.
 - **A broader confidence-tuning pass.** The confidence and partner-match thresholds are reasonable single values, not tuned against a labeled validation set (I don't have one) — noted as a real limitation, not swept under the rug.
@@ -211,8 +211,8 @@ LLM calls on the third run.
 | `invoice_06.jpg` (山田製作所, YM-2026-0122) | Registered (`ACC-0006`) | Clean scan, no issues. |
 | `invoice_07.jpg` (山田製作所, YM-2026-0107) | **Duplicate — not registered** | Same supplier and invoice number as `invoice_01.pdf`, same ¥334,400 total — this is a scan of the *same physical invoice* submitted a second time. This is the exact scenario from the CEO's email ("a typo nearly caused us to pay the same invoice twice"); the accounting API's own dedup check rejected it with `DUPLICATE_INVOICE`, and the pipeline reported it as a clean skip, not an error. |
 | `invoice_08.jpg` (東京フーズ, TF-2026-0125) | Registered (`ACC-0007`) | Clean scan, no issues. |
-| `invoice_09.pdf` (image-only PDF, 大阪機械工業) | **Needs review — not registered** | My recompute from the line items (¥147,496) doesn't match the ¥147,497 printed on the document — a genuine ¥1 discrepancy on the source document itself (see §5). Routed to review rather than auto-corrected in either direction. |
-| `invoice_10.jpg` (新星ロジスティクス株式会社) | **Needs review — not registered** | This supplier isn't one of the 5 in `GET /partners` (best fuzzy-match score: 0.00 — genuinely no match, not a near-miss). Routed to review rather than guessing a partner code; per §2, I don't auto-create partners. |
+| `invoice_09.pdf` (image-only PDF, 大阪機械工業) | **Needs review — not registered** | My recompute from the line items (¥147,496) doesn't match the ¥147,497 printed on the document — a genuine ¥1 discrepancy on the source document itself (see §5). Routed to review rather than auto-corrected in either direction. Confirmed the review screen (§3 item 12) resolves this correctly: accepted the recomputed ¥147,496 there and it registered as `ACC-0010`. |
+| `invoice_10.jpg` (新星ロジスティクス株式会社) | **Needs review — not registered** | This supplier isn't one of the 5 in `GET /partners` (best fuzzy-match score: 0.00 — genuinely no match, not a near-miss). Routed to review rather than guessing a partner code; per §2, I don't auto-create partners. No real partner to assign it to in this master, so confirmed the review screen's **Reject** action on it instead. |
 | `invoice_11.jpg` (佐藤商店, SATO-260205) | Registered (`ACC-0008`) | Clean scan, no issues. |
 | `invoice_12.jpg` (みらいIT, MIT-2026-014) | Registered (`ACC-0009`) | Clean scan, no issues. |
 
@@ -257,22 +257,20 @@ rate). Total across 12 invoices: 18,856 prompt + 18,770 thinking + 5,435 output 
 
 ## 8. What you would do with another 8 hours
 
-1. **An interactive review screen (accept/edit/resubmit), not just the static report.**
-   This is first because it's the single piece of required-by-design human-in-the-loop
-   scope I only partially built (§3) — right now a flagged invoice is *visible* but a
-   human still has to fix and resubmit it out-of-band. A minimal web form that shows the
-   extracted fields next to the source image, lets a reviewer correct a field inline, and
-   re-runs verification + registration on submit would close that loop and is the highest-
-   leverage remaining gap given the brief specifically calls out this line as something
-   they evaluate.
+1. **The reconciliation job described in §7.** Detection-after-the-fact is currently a
+   gap, not just a cost line — a nightly job diffing `GET /invoices` against source
+   documents is the concrete way to catch a bad registration that slipped through. This
+   is first now that the review screen (§3 item 12) closed the accept/edit/reject gap —
+   reconciliation is the next-biggest hole in the human-in-the-loop story.
 2. **Cut the thinking-token overhead.** ~78% of every LLM call's output-side tokens (and
    a meaningful share of its ~23s latency) is internal reasoning, not the JSON answer —
    confirmed in §7's real numbers. I'd try a lower thinking-effort setting or compare
    against `gemini-3.5-flash-lite` on the same 12 documents to see how much of that cost/
    latency can be cut without losing extraction accuracy, since accuracy was already at or
    near 100% on every sample in this batch.
-3. **The reconciliation job described in §7.** Detection-after-the-fact is currently a
-   gap, not just a cost line — a nightly job diffing `GET /invoices` against source
-   documents is the concrete way to catch a bad registration that slipped through, and
-   it's the natural next thing to build once the intake side (this submission) is solid,
-   rather than before.
+3. **Automated tests**, particularly for `normalize.py`'s arithmetic (the per-tax-code
+   floor formula has to match the accounting API's exactly, and that's the kind of thing
+   that silently drifts) and `partner_match.py`'s fuzzy matching (threshold behavior is
+   easy to break without noticing). Currently verified by running the real pipeline
+   against all 12 samples rather than a test suite (§3) — fine for this batch size, not
+   fine to keep relying on as the invoice mix grows.

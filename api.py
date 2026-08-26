@@ -9,12 +9,15 @@ import shutil
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
+from urllib.parse import quote
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+import review
 from pipeline import config
 from pipeline.accounting_client import AccountingClient
-from pipeline.document_loader import load_document
+from pipeline.document_loader import load_document, render_thumbnail
 from pipeline.gemini_extract import ExtractionError, extract_invoice
 from pipeline.normalize import assign_tax_codes, normalize_date, recompute_amounts, verify_against_printed
 from pipeline.partner_match import match_partner
@@ -120,3 +123,81 @@ async def extract(file: UploadFile = File(...)):
             "review_reasons": review_reasons,
         },
     }
+
+
+@app.get("/review", response_class=HTMLResponse)
+def review_queue(msg: str | None = None, ok: bool = True):
+    partners = AccountingClient().get_partners()
+    return review.render_review_page(review.queue_items(), partners, msg, ok)
+
+
+@app.get("/review/image/{file_name}")
+def review_image(file_name: str):
+    path = config.INVOICES_DIR / file_name
+    if not path.is_file():
+        raise HTTPException(404, f"No such invoice file: {file_name}")
+    image_bytes, mime_type = render_thumbnail(path)
+    return Response(content=image_bytes, media_type=mime_type)
+
+
+@app.post("/review/{file_name}/register")
+def review_register(
+    file_name: str,
+    partner_code: str = Form(...),
+    invoice_number: str = Form(...),
+    issue_date: str = Form(...),
+    due_date: str = Form(...),
+    subtotal: int = Form(...),
+    tax_amount: int = Form(...),
+    total_amount: int = Form(...),
+):
+    result = review.get_result(file_name)
+    extraction = review.get_extraction(file_name)
+    if result is None or extraction is None:
+        return RedirectResponse(f"/review?ok=0&msg={quote('No cached extraction for this file - cannot register.')}", status_code=303)
+
+    payload = {
+        "partner_code": partner_code,
+        "invoice_number": invoice_number,
+        "issue_date": issue_date,
+        "due_date": due_date,
+        "currency": "JPY",
+        "lines": review.lines_payload(extraction),
+        "subtotal": subtotal,
+        "tax_amount": tax_amount,
+        "total_amount": total_amount,
+    }
+
+    status_code, body = AccountingClient().create_invoice(payload)
+    if status_code == 201:
+        review.update_result(
+            file_name,
+            status="registered",
+            reason="registered via review UI",
+            accounting_id=body["data"]["accounting_id"],
+            partner_code=partner_code,
+            invoice_number=invoice_number,
+            issue_date=issue_date,
+            due_date=due_date,
+            subtotal=subtotal,
+            tax_amount=tax_amount,
+            total_amount=total_amount,
+        )
+        msg = f"{file_name}: registered as {body['data']['accounting_id']}"
+        return RedirectResponse(f"/review?ok=1&msg={quote(msg)}", status_code=303)
+
+    error = body.get("error") or {}
+    if error.get("code") == "DUPLICATE_INVOICE":
+        review.update_result(file_name, status="duplicate", reason=error.get("message", "already registered"))
+        msg = f"{file_name}: already registered (duplicate) - removed from queue"
+        return RedirectResponse(f"/review?ok=1&msg={quote(msg)}", status_code=303)
+
+    msg = f"{file_name}: still rejected - {error.get('code')}: {error.get('message', '')}"
+    review.update_result(file_name, reason=msg)
+    return RedirectResponse(f"/review?ok=0&msg={quote(msg)}", status_code=303)
+
+
+@app.post("/review/{file_name}/reject")
+def review_reject(file_name: str):
+    review.update_result(file_name, status="rejected", reason="rejected by reviewer")
+    return RedirectResponse(f"/review?ok=1&msg={quote(f'{file_name}: rejected')}", status_code=303)
