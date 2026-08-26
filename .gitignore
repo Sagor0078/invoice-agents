@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+.cache/
+.api.pid
+.fastapi.pid
+output/
+.claude/

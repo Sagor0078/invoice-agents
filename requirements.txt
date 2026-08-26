@@ -1,0 +1,10 @@
+# Core pipeline (main.py / run.sh) — required scope
+pypdfium2
+pillow
+python-dotenv
+requests
+
+# Optional: api.py's HTTP upload endpoint only
+fastapi
+uvicorn
+python-multipart
