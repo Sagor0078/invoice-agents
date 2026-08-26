@@ -14,7 +14,7 @@ help:
 	@echo "make api         start the FastAPI upload endpoint on :8090 (extract+verify one invoice)"
 	@echo "make accounting  start the mock accounting API alone on :8080"
 	@echo "make stop        stop the background accounting API started by run/reset"
-	@echo "make clean       remove venv, caches, output, and logs"
+	@echo "make clean       remove venv, claude, caches, output, and logs"
 
 $(VENV)/bin/activate: requirements.txt
 	python3 -m venv $(VENV)

@@ -6,7 +6,7 @@
 - Repository / how to run it: [FILL IN — a local git repo exists (`git log`); push it to a remote (GitHub/GitLab/etc.) of your choice and put that URL here, or zip the repo instead. To run: `./run.sh` after adding `GEMINI_API_KEY` to `.env`; see README.md]
 
 ## 1. Understanding the request
-
+read @SUBMISSION.md file and build the api
 The client's literal ask was: "read invoices with AI and enter them into our accounting
 system automatically." Taken at face value that's an OCR-to-API-call problem.
 
