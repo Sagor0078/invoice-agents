@@ -27,6 +27,9 @@ Useful flags:
 ./run.sh --no-cache   # ignore the local extraction cache, re-call the LLM for every invoice
 ```
 
+Equivalent `make` targets are also available (`make run`, `make reset`, `make api`,
+`make accounting`, `make stop`, `make clean` — see `make help`).
+
 ## Output
 
 - Console: a per-invoice line (`registered` / `duplicate` / `needs_review` / `failed`, with reason) and a summary count.
