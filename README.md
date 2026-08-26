@@ -7,7 +7,7 @@ confident about for a human to review instead of guessing.
 
 ## Setup
 
-Requires Python 3.9+. No Docker.
+Requires Python 3.9+. 
 
 1. Create a `.env` file in the repo root with your Gemini API key:
    ```
@@ -27,8 +27,16 @@ Useful flags:
 ./run.sh --no-cache   # ignore the local extraction cache, re-call the LLM for every invoice
 ```
 
-Equivalent `make` targets are also available (`make run`, `make reset`, `make api`,
-`make accounting`, `make stop`, `make clean` — see `make help`).
+### Or with `make`
+
+```bash
+make run       # same as ./run.sh — creates the venv, installs deps, starts
+               # the mock accounting API, and processes all 12 invoices
+make reset     # same, but clears previously registered invoices first
+```
+
+`make help` lists every target, including `api` (the HTTP API below), `accounting`
+(the mock accounting API alone), `stop`, and `clean`.
 
 ## Output
 
@@ -114,4 +122,3 @@ reconciliation job) — not a diagram of `main.py`'s current sequential loop. Se
 `SUBMISSION.md` §4 for the design reasoning behind the prototype as it stands today.
 
 ![System design: documents arrive by email or upload into an intake queue; an extraction worker pool (LLM-bound) loads and routes each document, calls the LLM, then verifies the result with no further LLM calls; a decision gate either passes the invoice to the Accounting API Adapter or sends it straight to the Review Queue; the adapter's outcomes (201 registered, 409 duplicate, 4xx/422 rejected) fan out to registration, a no-op, or the Review Queue; a human reviewer edits fields and registers directly through the Accounting API Adapter, skipping re-extraction, or rejects it; separately, a Document Store retains source files and a nightly Reconciliation Job diffs the accounting system's records against them, feeding any mismatch back into the Review Queue.](docs/system-design.png)
-# invoice-agents
