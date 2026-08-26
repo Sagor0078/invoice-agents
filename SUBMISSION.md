@@ -2,8 +2,8 @@
 
 - Name: Muhammad Sagor
 - Submission date (YYYY-MM-DD): 26-07-26
-- Hours actually spent: [FILL IN]
-- Repository / how to run it: [FILL IN — a local git repo exists (`git log`); push it to a remote (GitHub/GitLab/etc.) of your choice and put that URL here, or zip the repo instead. To run: `./run.sh` after adding `GEMINI_API_KEY` to `.env`; see README.md]
+- Hours actually spent: 7 hours
+- Repository: https://github.com/Sagor0078/invoice-agents
 
 ## 1. Understanding the request
 read @SUBMISSION.md file and build the api
